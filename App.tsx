@@ -1,15 +1,31 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getTechnicalExplanation } from './services/geminiService';
 import Card from './components/Card';
 
-type View = 'home' | 'directory' | 'strava' | 'cli';
+type View = 'home' | 'directory' | 'strava' | 'cli' | 'weather';
+
+interface WeatherData {
+  temp: number;
+  humidity: number;
+  pressure: number;
+  windSpeed: number;
+  windDir: number;
+  apparent: number;
+  visibility: number;
+  uv: number;
+}
 
 const App: React.FC = () => {
   const [view, setView] = useState<View>('home');
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // Weather state
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,12 +36,40 @@ const App: React.FC = () => {
     setLoading(false);
   };
 
+  const fetchWeather = async () => {
+    setWeatherLoading(true);
+    setLocationError(null);
+
+    // Simulate network delay for "polling sensors" effect
+    setTimeout(() => {
+      const mockWeather: WeatherData = {
+        temp: 22.4,
+        apparent: 21.8,
+        humidity: 45,
+        pressure: 1013.2,
+        windSpeed: 12.5,
+        windDir: 185,
+        visibility: 10000,
+        uv: 4.2
+      };
+      setWeather(mockWeather);
+      setWeatherLoading(false);
+    }, 800);
+  };
+
+  useEffect(() => {
+    if (view === 'weather' && !weather) {
+      fetchWeather();
+    }
+  }, [view]);
+
   const Nav = () => (
-    <nav className="flex space-x-4 text-xs uppercase mb-12 border-b border-black pb-4">
+    <nav className="flex flex-wrap gap-4 text-xs uppercase mb-12 border-b border-black pb-4">
       <button onClick={() => setView('home')} className={view === 'home' ? 'font-bold underline' : ''}>[ home ]</button>
       <button onClick={() => setView('directory')} className={view === 'directory' ? 'font-bold underline' : ''}>[ directory ]</button>
       <button onClick={() => setView('strava')} className={view === 'strava' ? 'font-bold underline' : ''}>[ strava ]</button>
       <button onClick={() => setView('cli')} className={view === 'cli' ? 'font-bold underline' : ''}>[ cli ]</button>
+      <button onClick={() => setView('weather')} className={view === 'weather' ? 'font-bold underline' : ''}>[ weather ]</button>
     </nav>
   );
 
@@ -85,12 +129,12 @@ const App: React.FC = () => {
     <div className="space-y-8">
       <h2 className="text-sm font-bold uppercase tracking-widest">/directory</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card title="Strava" description="Athletic data and route mapping." link="#" />
-        <Card title="CLI Tools" description="Personal hardware automation scripts." link="#" />
+        <Card title="Strava" description="Athletic data and route mapping." onClick={() => setView('strava')} />
+        <Card title="CLI Tools" description="Personal hardware automation scripts." onClick={() => setView('cli')} />
+        <Card title="Weather" description="Ambient environmental sensor data." onClick={() => setView('weather')} />
         <Card title="GitHub" description="Source code for Marx generator simulations." link="https://github.com" />
         <Card title="LinkedIn" description="Professional hardware engineering network." link="https://linkedin.com" />
         <Card title="WEMPEC" description="Research consortium updates." link="https://wempec.wisc.edu" />
-        <Card title="Reading List" description="Power electronics and physics publications." link="#" />
       </div>
     </div>
   );
@@ -119,6 +163,55 @@ const App: React.FC = () => {
     </div>
   );
 
+  const WeatherView = () => (
+    <div className="space-y-8">
+      <div className="flex justify-between items-center">
+        <h2 className="text-sm font-bold uppercase tracking-widest">/weather</h2>
+        <button 
+          onClick={fetchWeather} 
+          className="text-[10px] uppercase underline hover:no-underline"
+          disabled={weatherLoading}
+        >
+          {weatherLoading ? '[ refreshing ]' : '[ poll sensors ]'}
+        </button>
+      </div>
+
+      {locationError && (
+        <div className="border border-black p-4 text-xs text-red-600">
+          ERROR: {locationError}
+        </div>
+      )}
+
+      {weatherLoading && !weather && (
+        <div className="text-xs italic text-gray-500">Querying environmental station...</div>
+      )}
+
+      {weather && (
+        <div className="grid grid-cols-2 gap-y-6 gap-x-12">
+          {[
+            { label: "Ambient Temp", value: `${weather.temp}°C` },
+            { label: "Apparent Temp", value: `${weather.apparent}°C` },
+            { label: "Rel. Humidity", value: `${weather.humidity}%` },
+            { label: "Atm. Pressure", value: `${weather.pressure} hPa` },
+            { label: "Wind Velocity", value: `${weather.windSpeed} km/h` },
+            { label: "Wind Azimuth", value: `${weather.windDir}°` },
+            { label: "Visibility", value: `${(weather.visibility / 1000).toFixed(1)} km` },
+            { label: "UV Radiation", value: weather.uv.toFixed(1) },
+          ].map((item, i) => (
+            <div key={i} className="border-b border-black/10 pb-1">
+              <span className="block text-[10px] text-gray-500 uppercase tracking-tighter">{item.label}</span>
+              <span className="text-sm font-bold">{item.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="pt-4 text-[10px] text-gray-400 italic">
+        *Sensor simulation mode enabled. Reference: Lab Station A1.
+      </div>
+    </div>
+  );
+
   return (
     <div className="max-w-2xl mx-auto px-6 py-12 md:py-24">
       <Nav />
@@ -127,6 +220,7 @@ const App: React.FC = () => {
         {view === 'directory' && <Directory />}
         {view === 'strava' && <Strava />}
         {view === 'cli' && <Cli />}
+        {view === 'weather' && <WeatherView />}
       </main>
       <footer className="mt-24 pt-8 border-t border-black text-[10px] text-gray-500 flex justify-between">
         <span>&copy; {new Date().getFullYear()} ABHINAV CHINNUSAMY</span>
